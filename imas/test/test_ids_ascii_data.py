@@ -1,13 +1,9 @@
 # This file is part of IMAS-Python.
 # You should have received the IMAS-Python LICENSE file with this project.
+from importlib.resources import files
 from pathlib import PosixPath
 
 import pytest
-
-try:
-    from importlib.resources import files
-except ImportError:  # Python 3.8 support
-    from importlib_resources import files
 
 import imas.training
 

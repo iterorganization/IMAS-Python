@@ -11,15 +11,12 @@ import shutil
 import tempfile
 import time
 import uuid
+from importlib.resources import as_file, files
 from pathlib import Path
 from subprocess import STDOUT, CalledProcessError, check_output
 from zlib import crc32
-from packaging.version import Version
 
-try:
-    from importlib.resources import as_file, files
-except ImportError:  # Python 3.8 support
-    from importlib_resources import as_file, files
+from packaging.version import Version
 
 from imas.dd_zip import get_dd_xml, get_dd_xml_crc
 from imas.exception import MDSPlusModelError

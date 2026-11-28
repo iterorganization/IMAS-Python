@@ -10,12 +10,8 @@ import functools
 import logging
 import os
 from copy import deepcopy
+from importlib.resources import files
 from pathlib import Path
-
-try:
-    from importlib.resources import files
-except ImportError:  # Python 3.8 support
-    from importlib_resources import files
 
 import numpy as np
 import pytest
@@ -59,8 +55,9 @@ _BACKENDS = {
     "mdsplus": MDSPLUS_BACKEND,
 }
 try:
-    from imas.db_entry import DBEntry
     from imas_core.exception import ImasCoreBackendException
+
+    from imas.db_entry import DBEntry
     DBEntry("imas:mdsplus?path=dummy","r")
 except ImasCoreBackendException as iex:
     if "not available" in str(iex.message):

@@ -2,10 +2,7 @@
 # You should have received the IMAS-Python LICENSE file with this project.
 """Functions that are useful for the IMAS-Python training courses."""
 
-try:
-    from importlib.resources import files
-except ImportError:  # Python 3.8 support
-    from importlib_resources import files
+from importlib.resources import files
 
 import imas
 
