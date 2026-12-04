@@ -111,15 +111,19 @@ def unwrangle(
             if hasattr(values, "__getitem__"):
                 # Not a scalar, e.g. homogenous_time
                 try:
-                    flat[location] = np.asarray(values)
+                    array = np.asarray(values)
                 except ValueError:
-                    if ak is not None:
-                        flat[location] = ak.Array(values)
-                    else:
-                        raise ImportError(
-                            "awkward-array is required to convert non-standard arrays. "
-                            "Install it with: pip install imas-python[awkward]"
-                        ) from None
+                    array = None  # Ragged
+                # An object array holds a None for an AoS element without a value
+                if array is not None and array.dtype != object:
+                    flat[location] = array
+                elif ak is not None:
+                    flat[location] = ak.Array(values)
+                else:
+                    raise ImportError(
+                        "awkward-array is required to convert non-standard arrays. "
+                        "Install it with: pip install imas-python[awkward]"
+                    )
             else:
                 flat[location] = values
     return flat, failed_locations

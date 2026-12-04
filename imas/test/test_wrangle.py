@@ -258,3 +258,77 @@ def test_unwrangle(test_ids_dict, flat):
             assert ak.almost_equal(result[key], flat[key])
         else:
             assert ak.array_equal(result[key], flat[key])
+
+
+def _new_ids(name):
+    ids = getattr(IDSFactory("3.41.0"), name)()
+    ids.ids_properties.homogeneous_time = 1
+    ids.time = np.array([0.0])
+    return ids
+
+
+def _sparse_0d():
+    """0D leaf filled on only some AoS elements"""
+    magnetics = _new_ids("magnetics")
+    magnetics.b_field_pol_probe.resize(3)
+    magnetics.b_field_pol_probe[1].area = 2.0
+    return magnetics, [None, 2.0, None]
+
+
+def _sparse_0d_string():
+    """0D string leaf filled on only some AoS elements"""
+    pf_active = _new_ids("pf_active")
+    pf_active.coil.resize(2)
+    pf_active.coil[0].name = "PF1"
+    return pf_active, ["PF1", None]
+
+
+def _ragged_aos_0d():
+    """0D leaf in a nested AoS of different lengths, one of them empty"""
+    magnetics = _new_ids("magnetics")
+    magnetics.flux_loop.resize(3)
+    magnetics.flux_loop[0].position.resize(1)
+    magnetics.flux_loop[1].position.resize(3)
+    for loop in magnetics.flux_loop:
+        for i_point, point in enumerate(loop.position):
+            point.r = 1.0 + i_point
+    return magnetics, [[1.0], [1.0, 2.0, 3.0], []]
+
+
+def _sparse_1d():
+    """1D leaf ragged and empty on some AoS elements"""
+    pf_active = _new_ids("pf_active")
+    pf_active.coil.resize(3)
+    pf_active.coil[0].b_field_max = np.array([1.0, 2.0])
+    pf_active.coil[1].b_field_max = np.array([1.0, 2.0, 3.0, 4.0])
+    return pf_active, [[1.0, 2.0], [1.0, 2.0, 3.0, 4.0], None]
+
+
+def _ragged_1d():
+    """1D leaf ragged but filled on every AoS element"""
+    pf_active = _new_ids("pf_active")
+    pf_active.coil.resize(3)
+    pf_active.coil[0].b_field_max = np.array([1.0, 2.0])
+    pf_active.coil[1].b_field_max = np.array([1.0, 2.0, 3.0, 4.0])
+    pf_active.coil[2].b_field_max = np.array([5.0])
+    return pf_active, [[1.0, 2.0], [1.0, 2.0, 3.0, 4.0], [5.0]]
+
+
+@pytest.mark.parametrize(
+    "build_ids, location",
+    [
+        (_sparse_0d, "magnetics.b_field_pol_probe.area"),
+        (_sparse_0d_string, "pf_active.coil.name"),
+        (_ragged_aos_0d, "magnetics.flux_loop.position.r"),
+        (_sparse_1d, "pf_active.coil.b_field_max"),
+        (_ragged_1d, "pf_active.coil.b_field_max"),
+    ],
+)
+def test_unwrangle_sparse(build_ids, location):
+    """Partially filled and ragged AoS leaves unwrangle to awkward arrays, an AoS
+    element without a value is None and the nesting follows each AoS length."""
+    ids, expected = build_ids()
+    result, failed = unwrangle([location], {ids.metadata.name: ids})
+    assert failed == []
+    assert isinstance(result[location], ak.Array)
+    assert result[location].to_list() == expected
