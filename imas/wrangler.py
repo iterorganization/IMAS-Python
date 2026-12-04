@@ -59,7 +59,7 @@ def wrangle(flat: Dict, source_version: str) -> Dict[str, IDSToplevel]:
         ids, location = key.split(".", 1)
         if ids not in wrangled:
             wrangled[ids] = getattr(factory, ids)()
-        wrangled[ids] = recursively_put(location, flat[key], wrangled[ids])
+        wrangled[ids] = _recursively_put(location, flat[key], wrangled[ids])
     return wrangled
 
 
