@@ -332,3 +332,54 @@ def test_unwrangle_sparse(build_ids, location):
     assert failed == []
     assert isinstance(result[location], ak.Array)
     assert result[location].to_list() == expected
+
+
+@pytest.mark.parametrize(
+    "build_ids, location",
+    [
+        (_sparse_0d, "magnetics.b_field_pol_probe.area"),
+        (_sparse_0d_string, "pf_active.coil.name"),
+        (_ragged_aos_0d, "magnetics.flux_loop.position.r"),
+        (_sparse_1d, "pf_active.coil.b_field_max"),
+        (_ragged_1d, "pf_active.coil.b_field_max"),
+    ],
+)
+def test_wrangle_unwrangled_sparse(build_ids, location):
+    """wrangle rebuilds the IDS from partially filled and ragged unwrangled leaves"""
+    ids, _ = build_ids()
+    name = ids.metadata.name
+    locations = [f"{name}.ids_properties.homogeneous_time", f"{name}.time", location]
+    flat, failed = unwrangle(locations, {name: ids})
+    assert failed == []
+    wrangled = wrangle(flat, source_version="3.41.0")
+    diff = list(idsdiffgen(wrangled[name], ids))
+    assert diff == [], diff
+
+
+@pytest.fixture
+def pf_active_flat():
+    """Two coils with one element each; only the first element has a rectangle"""
+    return {
+        "pf_active.ids_properties.homogeneous_time": 1,
+        "pf_active.time": np.array([0.0]),
+        "pf_active.coil.element.turns_with_sign": ak.Array([[10.0], [20.0]]),
+        "pf_active.coil.element.geometry.rectangle.r": ak.Array([[1.5], []]),
+    }
+
+
+def test_wrangle_empty_aos_entry(pf_active_flat):
+    """An empty list leaves an AoS that another flat entry filled untouched"""
+    pf_active = wrangle(pf_active_flat, source_version="3.41.0")["pf_active"]
+    assert [len(coil.element) for coil in pf_active.coil] == [1, 1]
+    assert pf_active.coil[0].element[0].geometry.rectangle.r == 1.5
+    assert not pf_active.coil[1].element[0].geometry.rectangle.r.has_value
+    assert pf_active.coil[1].element[0].turns_with_sign == 20.0
+
+
+def test_wrangle_inconsistent_aos_size(pf_active_flat):
+    """A flat entry with another non-zero AoS length than the IDS raises"""
+    pf_active_flat["pf_active.coil.element.geometry.rectangle.r"] = ak.Array(
+        [[1.5], [1.6, 1.7]]
+    )
+    with pytest.raises(ValueError, match="Inconsistent size"):
+        wrangle(pf_active_flat, source_version="3.41.0")

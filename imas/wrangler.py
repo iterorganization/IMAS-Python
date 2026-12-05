@@ -15,14 +15,20 @@ except ImportError:
 def _recursively_put(location, value, ids):
     """
     Traverses the hierarchy of an `ids` object and deposits `value` at 
-    `location`
+    `location`. A `value` of None (an AoS element without a value, as unwrangle
+    returns it) or an empty list for an array of structures leaves the IDS as is.
     """
+    if value is None:
+        return ids
     # time_slice.profiles_1d.psi
     if "." in location:
         position, sub_location = location.split(".", 1)
         sub_ids = getattr(ids, position)
         if hasattr(sub_ids, "size"):
             N = len(value)
+            if N == 0:
+                # No values here, other flat entries may still fill this AoS
+                return ids
             if sub_ids.size == 0:
                 sub_ids.resize(N)
             elif sub_ids.size != N:
