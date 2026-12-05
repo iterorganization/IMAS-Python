@@ -14,7 +14,7 @@ except ImportError:
 
 def _recursively_put(location, value, ids):
     """
-    Traverses the hierarchy of an `ids` object and deposits `value` at 
+    Traverses the hierarchy of an `ids` object and deposits `value` at
     `location`. A `value` of None (an AoS element without a value, as unwrangle
     returns it) or an empty list for an array of structures leaves the IDS as is.
     """
@@ -50,14 +50,23 @@ def _recursively_put(location, value, ids):
 
 
 def wrangle(flat: Dict, source_version: str) -> Dict[str, IDSToplevel]:
-    """
-    Takes a `flat` dictionary of awkward|numpy arrays represented in the 
-    `source_version` and deposits each field in hierarchial IDS objects.
-    Returns a dictionary of the populated IDS.
+    """Build IDSs from a flat dictionary of arrays.
 
-    Note: This does not perform any consistency checking to avoid performance
-    impacts. A future `safe_wrangle` could wrap this function and perform a subsequent 
-    consistency check. 
+    See :ref:`Flat arrays`. Apart from the AoS sizes, the data is not checked
+    for consistency, to keep this fast: validate the IDSs afterwards if needed.
+
+    Args:
+        flat: Map of ``<ids name>.<path with dots>`` to numpy arrays, awkward
+            arrays, nested lists or scalars. ``None``, and an empty list in place
+            of an array of structures, leave that part of the IDS unset.
+        source_version: Data Dictionary version of the data in ``flat``.
+
+    Returns:
+        Map of IDS name to the new IDS.
+
+    Raises:
+        ValueError: If two entries give an array of structures different
+            non-zero lengths.
     """
     wrangled = {}
     factory = IDSFactory(source_version)
@@ -88,10 +97,22 @@ def unwrangle(
     ids_dict: Dict[str, IDSToplevel],
     target_version: str | None = None,
 ) -> Tuple[Dict[str, Union[np.ndarray, object]], List[str]]:
-    """
-    Uses the IDSTensorizer to extract desired `locations` (imas_composer style) from a dictionary
-    of ids_dict and stores them in a dictionary of flat dictionary.
-    Automatically converts to `target_version` if specified.
+    """Take quantities out of IDSs into a flat dictionary of arrays.
+
+    See :ref:`Flat arrays`.
+
+    Args:
+        locations: Quantities to take, as ``<ids name>.<path with dots>``, e.g.
+            ``equilibrium.time_slice.profiles_1d.psi``.
+        ids_dict: Map of IDS name to IDS.
+        target_version: If given, convert the IDSs to this Data Dictionary
+            version first. IDSs already in that version are not converted.
+
+    Returns:
+        The flat dictionary, mapping each location to a numpy array if the data
+        has the same shape in every array of structures element, else to an
+        awkward array in which an element without a value is ``None``; and the
+        locations that are not filled in the IDS, which are left out.
     """
     flat = {}
     ids_locations = _split_location_across_ids(locations)

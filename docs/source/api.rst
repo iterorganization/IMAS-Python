@@ -28,3 +28,5 @@ IMAS-Python public API
    ids_struct_array.IDSStructArray
    ids_structure.IDSStructure
    ids_toplevel.IDSToplevel
+   wrangler.unwrangle
+   wrangler.wrangle
