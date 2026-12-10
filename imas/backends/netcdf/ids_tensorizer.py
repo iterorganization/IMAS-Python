@@ -262,3 +262,67 @@ class IDSTensorizer:
                 tmp_var[aos_coords + tuple(map(slice, node.shape))] = node.value
 
         return tmp_var
+
+    def _recursively_convert_to_list(
+        self, path: str, aos_paths: List[str], aos_index: Tuple[int, ...]
+    ) -> list:
+        """Nest the values at path in lists that follow the real length of each AoS.
+
+        Args:
+            path: The path to the data in the IDS.
+            aos_paths: Paths of the arrays of structures that contain ``path``,
+                outermost first.
+            aos_index: Indices of the elements of the outer ``len(aos_index)``
+                arrays of structures that this call descends into.
+
+        Returns:
+            One list per array of structure level. An element without a value at
+            ``path`` is ``None``.
+        """
+        i_dim = len(aos_index)
+        # An AoS element can hold a shorter (or empty) inner AoS than its siblings
+        aos_node = self.filled_data[aos_paths[i_dim]].get(aos_index)
+        n_elements = 0 if aos_node is None else len(aos_node)
+        entry = []
+        for index in range(n_elements):
+            new_index = aos_index + (index,)
+            if i_dim == len(aos_paths) - 1:
+                node = self.filled_data[path].get(new_index)
+                entry.append(None if node is None else node.value)
+            else:
+                entry.append(
+                    self._recursively_convert_to_list(path, aos_paths, new_index)
+                )
+        return entry
+
+    def awkward_tensorize(self, path: str):
+        """
+        Collects the data at the given path in nested lists, one per AoS level.
+
+        Args:
+            path: The path to the data in the IDS.
+
+        Returns:
+            The value at ``path`` if it is not inside an array of structures,
+            otherwise nested lists that follow the length of every AoS element.
+            An AoS element without a value at ``path`` is ``None``.
+        """
+        if not self.filled_data[path]:
+            return []
+        hdf5_dim = len(next(iter(self.filled_data[path])))
+
+        if hdf5_dim == 0:
+            return self.filled_data[path][()].value
+
+        # Arrays of structures that contain path, outermost first
+        aos_paths = []
+        aos_path = self.ncmeta.aos.get(path)
+        while aos_path is not None:
+            aos_paths.insert(0, aos_path)
+            aos_path = self.ncmeta.aos.get(aos_path)
+        assert len(aos_paths) == hdf5_dim, (
+            f"{path} is indexed by {hdf5_dim} AoS indices, but lies inside "
+            f"{len(aos_paths)} arrays of structures: {aos_paths}"
+        )
+
+        return self._recursively_convert_to_list(path, aos_paths, tuple())
