@@ -5,7 +5,6 @@ import json
 import logging
 import platform
 import re
-import readline
 import sys
 from csv import writer as csvwriter
 from collections import Counter, defaultdict
@@ -24,6 +23,11 @@ import rich.tree
 import imas
 from imas.command.helpers import setup_rich_log_handler
 from imas.ids_metadata import IDSMetadata
+
+try:
+    import readline
+except ImportError:  # readline is not available on Windows
+    readline = None
 
 directory_path = click.Path(exists=True, file_okay=False, path_type=Path)
 outfile_path = click.Path(dir_okay=False, writable=True, path_type=Path)
@@ -321,8 +325,9 @@ def process_db_analysis(infiles, show_empty_ids, csv):
             return matching_idss[state]
         return None
 
-    readline.set_completer(rlcompleter)
-    readline.parse_and_bind("tab: complete")
+    if readline is not None:
+        readline.set_completer(rlcompleter)
+        readline.parse_and_bind("tab: complete")
 
     # Display input prompt for detailed results per IDS
     while True:

@@ -23,6 +23,13 @@ Deprecations
 - [deprecation] :issue:`144`: the ``--occurrence`` option of ``imas convert``;
   use ``--ids IDS:OCCURRENCE`` instead. To be removed in the next major release.
 
+Bugs
+''''
+
+- Fix the ``imas`` command line tool on Windows (because the ``readline`` module
+  is not available). On Windows ``imas process-db-analysis`` will not have tab
+  completion for IDS names.
+
 
 What's new in IMAS-Python 2.3.1
 -------------------------------
